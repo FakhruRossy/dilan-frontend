@@ -1,8 +1,14 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
   import type { MedicineProperty } from "../models/MedicineProperty";
+  import type { NodeProperty } from "../models/NodeProperty";
+  import { getSyncState } from "../syncState";
 
   export let medicine: MedicineProperty | undefined;
+  export let node: NodeProperty | undefined = undefined;
+  export let now: Date = new Date();
+
+  $: sync = medicine ? getSyncState(node, medicine, now) : undefined;
   const dispatch = createEventDispatcher<{ delete: string }>();
 
   let showMenu = false;
@@ -11,7 +17,6 @@
   $: statuses = Array.isArray(medicine?.medicine_status)
     ? medicine.medicine_status
     : [];
-  $: console.log("statuses:", statuses);
 
   function handleDelete() {
     showMenu = false;
@@ -41,6 +46,14 @@
         <div class="text-sm text-gray-700 dark:text-gray-300 mt-0.5 truncate">
           {medicine.description}
         </div>
+        {#if sync}
+          <div class="mt-1 flex flex-wrap items-center gap-2 text-xs">
+            <span class="rounded-full px-2 py-0.5 font-semibold {sync.badgeClass}">
+              {sync.label}
+            </span>
+            <span class="text-gray-500 dark:text-gray-400">{sync.detail}</span>
+          </div>
+        {/if}
       </div>
       <div class="flex items-center gap-2 min-w-0 md:text-truncuate">
         <span

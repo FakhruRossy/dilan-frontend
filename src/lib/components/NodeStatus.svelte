@@ -2,9 +2,11 @@
   // filepath: src/lib/components/NodeStatus.svelte
   import type { NodeProperty } from "../models/NodeProperty";
   import { createEventDispatcher, afterUpdate } from "svelte";
+  import { formatAgo, lastSyncAt } from "../syncState";
 
   export let trackers: NodeProperty[] = [];
   export let selectedTracker: NodeProperty;
+  export let now: Date = new Date();
 
   let selectedTrackerId: string;
   const dispatch = createEventDispatcher();
@@ -15,13 +17,15 @@
     return new Date(date).toLocaleString();
   }
 
-  function getOnlineStatus(updatedAt: Date | null): {
+  function getOnlineStatus(
+    updatedAt: Date | null,
+    now: Date
+  ): {
     text: string;
     class: string;
   } {
     if (!updatedAt) return { text: "Unknown", class: "text-gray-500" };
 
-    const now = new Date();
     const lastUpdate = new Date(updatedAt);
     const timeDiff = now.getTime() - lastUpdate.getTime();
     const minutesDiff = timeDiff / (1000 * 60);
@@ -34,7 +38,8 @@
       return { text: "Offline", class: "text-red-600 font-bold" };
     }
   }
-  $: onlineStatus = getOnlineStatus(selectedTracker?.updated_at);
+  $: onlineStatus = getOnlineStatus(selectedTracker?.updated_at, now);
+  $: medSyncAt = lastSyncAt(selectedTracker);
 
   function changeTracker(newId: string) {
     dispatch("trackerChange", newId);
@@ -77,6 +82,12 @@
     <p class="flex justify-between">
       <span>Still Online:</span>
       <span class={onlineStatus.class}>{onlineStatus.text}</span>
+    </p>
+    <p class="flex justify-between">
+      <span>Sinkron obat terakhir:</span>
+      <span>
+        {medSyncAt ? formatAgo(now.getTime() - medSyncAt.getTime()) : "Belum sinkron"}
+      </span>
     </p>
     <p class="flex justify-between text-gray-400 dark:text-gray-500">
       <span>Last Update:</span>

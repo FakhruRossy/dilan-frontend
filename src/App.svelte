@@ -21,15 +21,39 @@
   let selectedNodeProperty: NodeProperty;
   let medicineData: MedicineProperty[] = [];
 
-  onMount(async () => {
-    nodeData = await initNodeData();
-    selectedNodeProperty = nodeData[0];
+  // Ticks so "Online" and "sinkron X lalu" keep moving without new data.
+  let now = new Date();
+
+  onMount(() => {
+    const timer = setInterval(() => (now = new Date()), 10000);
+    (async () => {
+      nodeData = await initNodeData();
+      selectedNodeProperty = nodeData[0];
+    })();
+    return () => clearInterval(timer);
   });
   $: if (selectedNodeProperty) {
     initMedicineData(selectedNodeProperty.esp_owner).then((data) => {
       medicineData = data;
     });
   }
+
+  // Medicine changes (add / delete / schedule / taken) refresh the list right away.
+  // Needs Realtime enabled for these tables in Supabase; without it the list still
+  // refreshes whenever node_prop updates (see the reactive block above).
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  function refreshMedicines() {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      if (selectedNodeProperty) {
+        initMedicineData(selectedNodeProperty.esp_owner).then((data) => {
+          medicineData = data;
+        });
+      }
+    }, 500);
+  }
+  subscribeToTable("medicine_prop", refreshMedicines);
+  subscribeToTable("medicine_status", refreshMedicines);
 
   subscribeToTable("node_prop", (payload) => {
     nodeData = nodeData.map((e) =>
@@ -104,6 +128,7 @@
         <NodeStatus
           trackers={nodeData}
           selectedTracker={selectedNodeProperty}
+          {now}
           on:trackerChange={handleTrackerChange}
         />
         <div class="mt-4">
@@ -113,7 +138,12 @@
     </div>
     {#each medicineData.filter((e) => e.esp_owner == selectedNodeProperty.esp_owner) as medicine}
       <div class="py-1.5">
-        <MedicineContainer on:delete={handleDeleteMedicine} {medicine} />
+        <MedicineContainer
+          on:delete={handleDeleteMedicine}
+          {medicine}
+          node={selectedNodeProperty}
+          {now}
+        />
       </div>
     {/each}
   {:else}
