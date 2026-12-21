@@ -1,0 +1,42 @@
+DILAN (web) + SQL - BATCH 4  (catatan singkat)
+==============================================
+Dipasang DI ATAS batch 3 (SQL batch 1 & 3 sudah dijalankan).
+
+CARA PASANG
+1. git add . && git commit -m "sebelum batch 4"
+2. Jalankan batch4_supabase.sql di Supabase SQL Editor DULU (sekali).
+3. Ekstrak zip ke folder dilan-frontend/ (isinya src/...), pilih Replace.
+   File BARU (4): src/lib/limits.ts, src/lib/errors.ts,
+                  src/lib/models/MedicineForm.ts, src/lib/components/MedicineFormModal.svelte
+   File BERUBAH (4): src/App.svelte, src/services/SupabaseClient.ts,
+                  src/lib/components/ButtonMedicine.svelte, src/lib/components/MedicineContainer.svelte
+4. npm run dev / build. Tidak ada perubahan firmware.
+
+YANG BERUBAH
+1. RPC create_medicine (obat + semua jadwal 1 transaksi) dan update_medicine
+   (edit; jadwal yang jamnya tetap dipertahankan beserta status is_taken-nya).
+   Cek batas 8 obat / 4 jadwal di dalam RPC (dengan kunci per alat).
+2. Menu titik tiga di kartu obat: Edit (form sama dengan tambah, terisi data lama).
+3. Trigger: alarm_time berubah -> is_taken = false (PATCH is_taken dari alat tidak terpengaruh).
+4. UI: tombol "Add Medicine (n/8)" nonaktif di 8 + pesan; "+ Add Time" nonaktif di 4 + pesan.
+5. Error ditampilkan di dalam modal (tambah/edit/hapus), modal tidak menutup saat gagal.
+   Hapus: error dari server atau 0 baris terhapus (mis. RLS) kini terlihat.
+- location.reload() dihapus; daftar dimuat ulang setelah aksi.
+
+CARA TES
+A. Tambah obat 3 jadwal -> muncul tanpa reload; Serial alat: sync berikutnya changed=yes.
+B. Edit nama/qty/jam -> tersimpan; jadwal yang sudah diminum dan jamnya tetap tidak berubah.
+C. Tambah sampai 8 obat -> tombol nonaktif; obat ke-9 via UI tidak bisa.
+D. Form: 4 jam -> "+ Add Time" nonaktif.
+E. Matikan internet lalu simpan/hapus -> pesan "Tidak bisa terhubung ke server".
+F. SQL Editor: update medicine_status set alarm_time='07:00+00' where id=...; -> is_taken jadi false.
+
+KETERBATASAN / ASUMSI
+- SQL diuji di Postgres tiruan (PGlite), bukan Supabase asli. Bila ada error, kirim pesannya.
+- Jam disimpan sebagai timetz seperti sebelumnya (offset sesuai zona sesi Supabase, biasanya +00).
+- Dites: svelte-check 0 error, build sukses, smoke test browser dengan Supabase tiruan
+  (edit, batas 4 jadwal, error edit, error hapus). Belum dites ke Supabase asli.
+- Hapus kini 1 langkah (FK ON DELETE CASCADE sudah ada), tidak bisa terhapus sebagian.
+- Skema asli sudah dicocokkan (qty numeric, dosage_qty + trigger sync_dosage_qty, set_updated_at,
+  trigger batas batch 1, RLS anon penuh); SQL diuji ulang dengan skema itu, zona Asia/Jakarta.
+- Pesan trigger batas batch 1 sudah dicek dan dikenali UI.

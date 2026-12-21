@@ -1,5 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
-import type { MedicineProperty } from "../lib/models/MedicineProperty";
+import { friendlyError } from "../lib/errors";
+import type {
+  ActionResult,
+  MedicineFormData,
+} from "../lib/models/MedicineForm";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL!;
 const supabaseKey = import.meta.env.VITE_SUPABASE_KEY!;
@@ -63,38 +67,68 @@ export async function initMedicineData(esp_owner: string) {
   return medicineData;
 }
 
-export async function createMedicineData(createdMedicine: MedicineProperty) {
-  const { data: MedicinePropData } = await supabase
-    .from("medicine_prop")
-    .insert({
-      name: createdMedicine.name,
-      category: createdMedicine.category,
-      description: createdMedicine.description,
-      qty: createdMedicine.qty,
-      esp_owner: createdMedicine.esp_owner,
-    })
-    .select()
-    .single();
-  console.log(MedicinePropData);
-
-  // Insert one medicine_status row for each alarm time
-  if (MedicinePropData && Array.isArray(createdMedicine.medicine_status)) {
-    const statusRows = createdMedicine.medicine_status.map((status) => ({
-      medicine_id: MedicinePropData.id,
-      alarm_time: status.alarm_time,
-      is_taken: false,
-    }));
-
-    await supabase.from("medicine_status").insert(statusRows);
+/** Tambah obat + semua jadwalnya dalam satu transaksi (RPC create_medicine). */
+export async function createMedicine(
+  espOwner: string,
+  input: MedicineFormData
+): Promise<ActionResult> {
+  try {
+    const { error } = await supabase.rpc("create_medicine", {
+      p_name: input.name,
+      p_category: input.category,
+      p_description: input.description,
+      p_qty: input.qty,
+      p_esp_owner: espOwner,
+      p_times: input.times,
+    });
+    return error ? friendlyError(error) : null;
+  } catch (e) {
+    return friendlyError(e);
   }
-  location.reload();
 }
 
-export async function deleteMedicineCascade(medicineId: string) {
-  await supabase.from("medicine_status").delete().eq("medicine_id", medicineId);
+/** Edit obat + sinkron jadwal dalam satu transaksi (RPC update_medicine). */
+export async function updateMedicine(
+  medicineId: string,
+  input: MedicineFormData
+): Promise<ActionResult> {
+  try {
+    const { error } = await supabase.rpc("update_medicine", {
+      p_id: medicineId,
+      p_name: input.name,
+      p_category: input.category,
+      p_description: input.description,
+      p_qty: input.qty,
+      p_times: input.times,
+    });
+    return error ? friendlyError(error) : null;
+  } catch (e) {
+    return friendlyError(e);
+  }
+}
 
-  await supabase.from("medicine_prop").delete().eq("id", medicineId);
-  location.reload();
+/**
+ * Hapus obat. Jadwalnya ikut terhapus otomatis (FK ON DELETE CASCADE),
+ * jadi cukup satu langkah dan tidak bisa terhapus sebagian.
+ */
+export async function deleteMedicineCascade(
+  medicineId: string
+): Promise<ActionResult> {
+  try {
+    // .select() supaya kelihatan kalau tidak ada baris yang terhapus (mis. diblokir RLS).
+    const { data, error } = await supabase
+      .from("medicine_prop")
+      .delete()
+      .eq("id", medicineId)
+      .select("id");
+    if (error) return friendlyError(error);
+    if (!data || data.length === 0) {
+      return "Obat tidak terhapus. Mungkin sudah dihapus atau tidak ada izin (RLS).";
+    }
+    return null;
+  } catch (e) {
+    return friendlyError(e);
+  }
 }
 
 export default supabase;

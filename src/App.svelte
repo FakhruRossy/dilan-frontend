@@ -5,17 +5,21 @@
   import type { NodeProperty } from "./lib/models/NodeProperty";
   import Map from "./lib/components/Map.svelte";
   import supabase, {
-    createMedicineData,
+    createMedicine,
     deleteMedicineCascade,
     initMedicineData,
     initNodeData,
     subscribeToTable,
+    updateMedicine,
   } from "./services/SupabaseClient";
   import { onMount } from "svelte";
   import type { MedicineProperty } from "./lib/models/MedicineProperty";
   import MedicineContainer from "./lib/components/MedicineContainer.svelte";
   import ButtonMedicine from "./lib/components/ButtonMedicine.svelte";
-  import type { MedicineStatus } from "./lib/models/MedicineStatus";
+  import type {
+    ActionResult,
+    MedicineFormData,
+  } from "./lib/models/MedicineForm";
 
   let nodeData: NodeProperty[] = [];
   let selectedNodeProperty: NodeProperty;
@@ -74,32 +78,39 @@
     }
   }
 
-  function handleSubmitMedicine(event: CustomEvent<any>) {
-    const newMedicine = event.detail;
-    const medicine_status: MedicineStatus = (newMedicine.times ?? []).map(
-      (t: string) => ({
-        id: undefined,
-        medicine_id: "", // will be set by backend after insert
-        alarm_time: t, // convert to number if needed: Number(t)
-        is_taken: false, // or false if your DB expects boolean
-        updated_at: undefined,
-      })
-    );
-
-    const parsedMedicine: MedicineProperty = {
-      ...newMedicine,
-      medicine_status,
-      esp_owner: selectedNodeProperty.esp_owner,
-      id: undefined,
-      updated_at: undefined,
-    };
-    createMedicineData(parsedMedicine);
+  async function reloadMedicines() {
+    if (!selectedNodeProperty) return;
+    medicineData = await initMedicineData(selectedNodeProperty.esp_owner);
   }
 
-  function handleDeleteMedicine(event: CustomEvent<any>) {
-    const uidMedicine = event.detail;
-    deleteMedicineCascade(uidMedicine);
+  // Semua handler mengembalikan null (sukses) atau pesan error untuk ditampilkan di modal.
+  async function handleAddMedicine(
+    data: MedicineFormData
+  ): Promise<ActionResult> {
+    const err = await createMedicine(selectedNodeProperty.esp_owner, data);
+    if (!err) await reloadMedicines();
+    return err;
   }
+
+  async function handleEditMedicine(
+    id: string,
+    data: MedicineFormData
+  ): Promise<ActionResult> {
+    const err = await updateMedicine(id, data);
+    if (!err) await reloadMedicines();
+    return err;
+  }
+
+  async function handleDeleteMedicine(id: string): Promise<ActionResult> {
+    const err = await deleteMedicineCascade(id);
+    // Muat ulang juga saat gagal: hapus bisa berhasil sebagian.
+    await reloadMedicines();
+    return err;
+  }
+
+  $: currentMedicines = selectedNodeProperty
+    ? medicineData.filter((e) => e.esp_owner == selectedNodeProperty.esp_owner)
+    : [];
 
   $: console.log("init nodeData: ", nodeData);
   $: console.log("init medicineData: ", medicineData);
@@ -132,14 +143,18 @@
           on:trackerChange={handleTrackerChange}
         />
         <div class="mt-4">
-          <ButtonMedicine on:add={handleSubmitMedicine} />
+          <ButtonMedicine
+            count={currentMedicines.length}
+            onAdd={handleAddMedicine}
+          />
         </div>
       </div>
     </div>
-    {#each medicineData.filter((e) => e.esp_owner == selectedNodeProperty.esp_owner) as medicine}
+    {#each currentMedicines as medicine (medicine.id)}
       <div class="py-1.5">
         <MedicineContainer
-          on:delete={handleDeleteMedicine}
+          onEdit={handleEditMedicine}
+          onDelete={handleDeleteMedicine}
           {medicine}
           node={selectedNodeProperty}
           {now}

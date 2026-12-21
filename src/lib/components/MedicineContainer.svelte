@@ -1,6 +1,10 @@
 <script lang="ts">
-  import { createEventDispatcher } from "svelte";
   import type { MedicineProperty } from "../models/MedicineProperty";
+  import type {
+    ActionResult,
+    MedicineFormData,
+  } from "../models/MedicineForm";
+  import MedicineFormModal from "./MedicineFormModal.svelte";
   import type { NodeProperty } from "../models/NodeProperty";
   import { getSyncState } from "../syncState";
 
@@ -9,25 +13,64 @@
   export let now: Date = new Date();
 
   $: sync = medicine ? getSyncState(node, medicine, now) : undefined;
-  const dispatch = createEventDispatcher<{ delete: string }>();
+  /** Kembalikan null jika sukses, atau pesan error. */
+  export let onEdit: (
+    id: string,
+    data: MedicineFormData
+  ) => Promise<ActionResult> = async () => null;
+  export let onDelete: (id: string) => Promise<ActionResult> = async () => null;
 
   let showMenu = false;
   let showDeleteModal = false;
+  let deleting = false;
+  let deleteError = "";
+  let showEditModal = false;
+  let editInitial: MedicineFormData | undefined;
 
   $: statuses = Array.isArray(medicine?.medicine_status)
     ? medicine.medicine_status
     : [];
 
+  function handleEdit() {
+    if (!medicine) return;
+    showMenu = false;
+    editInitial = {
+      name: medicine.name ?? "",
+      qty: medicine.qty ?? 1,
+      category: medicine.category ?? "",
+      description: medicine.description ?? "",
+      // "08:00:00" -> "08:00" (input type="time" tanpa detik)
+      times: statuses.map((s) => s.alarm_time.slice(0, 5)).sort(),
+    };
+    showEditModal = true;
+  }
+
+  function submitEdit(data: MedicineFormData): Promise<ActionResult> {
+    if (!medicine?.id) return Promise.resolve("Obat tidak punya ID.");
+    return onEdit(medicine.id, data);
+  }
+
   function handleDelete() {
     showMenu = false;
+    deleteError = "";
     showDeleteModal = true;
   }
 
-  function confirmDelete() {
-    if (medicine?.id) {
-      dispatch("delete", medicine.id);
+  function closeDeleteModal() {
+    if (!deleting) showDeleteModal = false;
+  }
+
+  async function confirmDelete() {
+    if (!medicine?.id || deleting) return;
+    deleting = true;
+    deleteError = "";
+    const err = await onDelete(medicine.id);
+    deleting = false;
+    if (err) {
+      deleteError = err; // modal tetap terbuka supaya error terlihat
+    } else {
+      showDeleteModal = false;
     }
-    showDeleteModal = false;
   }
 </script>
 
@@ -80,6 +123,13 @@
               class="absolute right-0 mt-2 w-28 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded shadow"
             >
               <button
+                class="w-full text-left px-4 py-2 text-blue-600 dark:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+                on:click={handleEdit}
+                type="button"
+              >
+                Edit
+              </button>
+              <button
                 class="w-full text-left px-4 py-2 text-red-600 hover:bg-gray-100 dark:hover:bg-gray-700"
                 on:click={handleDelete}
                 type="button"
@@ -104,6 +154,16 @@
     </div>
   </div>
 
+  {#if showEditModal && editInitial}
+    <MedicineFormModal
+      title="Edit Medicine"
+      submitLabel="Save Changes"
+      initial={editInitial}
+      onSubmit={submitEdit}
+      onClose={() => (showEditModal = false)}
+    />
+  {/if}
+
   {#if showDeleteModal}
     <div
       class="fixed inset-0 z-502 flex items-center justify-center bg-black/40"
@@ -121,20 +181,30 @@
             Delete this medicine?
           </div>
         </div>
+        {#if deleteError}
+          <div
+            role="alert"
+            class="mb-4 rounded-lg bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 px-3 py-2 text-sm text-red-700 dark:text-red-300"
+          >
+            {deleteError}
+          </div>
+        {/if}
         <div class="flex justify-center gap-2">
           <button
             class="px-4 py-2 rounded bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200"
-            on:click={() => (showDeleteModal = false)}
+            on:click={closeDeleteModal}
+            disabled={deleting}
             type="button"
           >
             Cancel
           </button>
           <button
-            class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700"
+            class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700 disabled:opacity-60 disabled:cursor-wait"
             on:click={confirmDelete}
+            disabled={deleting}
             type="button"
           >
-            Delete
+            {deleting ? "Deleting..." : deleteError ? "Try again" : "Delete"}
           </button>
         </div>
       </div>
