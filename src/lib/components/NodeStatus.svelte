@@ -3,6 +3,7 @@
   import type { NodeProperty } from "../models/NodeProperty";
   import { createEventDispatcher, afterUpdate } from "svelte";
   import { formatAgo, lastSyncAt } from "../syncState";
+  import { deviceLabel } from "../deviceName";
 
   export let trackers: NodeProperty[] = [];
   export let selectedTracker: NodeProperty;
@@ -58,7 +59,7 @@
   >
     {#each trackers as tracker}
       <option value={tracker.id}>
-        {tracker.esp_owner || "Unknown"} - {tracker.id}
+        {deviceLabel(tracker)}
       </option>
     {/each}
   </select>

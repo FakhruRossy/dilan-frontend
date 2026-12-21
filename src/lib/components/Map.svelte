@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from "svelte";
   import type { Map as LeafletMap, Marker } from "leaflet";
   import type { NodeProperty } from "../models/NodeProperty";
+  import { deviceLabel, escapeHtml } from "../deviceName";
 
   export let trackers: NodeProperty[];
   export let selectedTrackerIds: string;
@@ -43,8 +44,7 @@
         selectedTracker!.longitude,
       ]).addTo(map);
       marker.bindPopup(`
-        <b>${selectedTracker!.esp_owner || "Unknown Device"}</b><br>
-        ID: ${selectedTracker!.id}<br>
+        <b>${escapeHtml(deviceLabel(selectedTracker))}</b><br>
         Battery: ${selectedTracker!.battery ?? "N/A"}%<br>
         Last Update: ${new Date(selectedTracker!.updated_at || new Date()).toLocaleString()}
       `);
@@ -68,8 +68,7 @@
 
     // Update popup content
     marker.bindPopup(`
-      <b>${selectedTracker.esp_owner || "Unknown Device"}</b><br>
-      ID: ${selectedTracker.id}<br>
+      <b>${escapeHtml(deviceLabel(selectedTracker))}</b><br>
       Battery: ${selectedTracker.battery ?? "N/A"}%<br>
       Last Update: ${
         selectedTracker.updated_at
@@ -96,10 +95,7 @@
 
   <div class="mb-2">
     <div class="flex justify-between items-center text-sm dark:text-gray-300">
-      <span>Device: {selectedTracker!.esp_owner || "Unknown"}</span>
-      <span class="text-xs bg-blue-100 dark:bg-blue-900 px-2 py-1 rounded">
-        ID: {selectedTracker!.id}
-      </span>
+      <span>Device: {deviceLabel(selectedTracker)}</span>
     </div>
   </div>
 

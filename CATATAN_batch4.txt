@@ -40,3 +40,11 @@ KETERBATASAN / ASUMSI
 - Skema asli sudah dicocokkan (qty numeric, dosage_qty + trigger sync_dosage_qty, set_updated_at,
   trigger batas batch 1, RLS anon penuh); SQL diuji ulang dengan skema itu, zona Asia/Jakarta.
 - Pesan trigger batas batch 1 sudah dicek dan dikenali UI.
+
+TAMBAHAN: NAMA ALAT (batch 4.1)
+- Jalankan set_nama_alat.sql (memberi esp_client.name = "Dilan 1").
+- File BARU: src/lib/deviceName.ts. File BERUBAH: NodeProperty.ts, SupabaseClient.ts,
+  Map.svelte, NodeStatus.svelte, MedicineContainer.svelte.
+- Kartu Device Location, dropdown, dan popup peta memakai nama alat; badge ID panjang dihapus;
+  kartu obat tidak lagi menulis UUID. Bila name kosong: "Alat d5771398".
+- Tes: refresh web -> "Device: Dilan 1", dropdown "Dilan 1", kartu obat tanpa UUID.

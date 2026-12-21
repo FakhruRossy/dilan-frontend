@@ -22,15 +22,19 @@ export function subscribeToTable(
 export async function initNodeData() {
   const { data: listESP } = await supabase
     .from("esp_client")
-    .select("id")
+    .select("id, name")
     .eq("user_owner", "8fe5ae0f-6d92-4c8d-88a7-f86cb205aef5");
   const espOwners = (listESP ?? []).map((e) => e.id).filter(Boolean);
+  const espNames = new Map<string, string | null>(
+    (listESP ?? []).map((e) => [e.id as string, (e.name as string | null) ?? null])
+  );
   const { data: NodeData } = await supabase
     .from("node_prop")
     .select()
     .in("esp_owner", espOwners);
   const nodeData = (NodeData ?? []).map((item) => ({
     ...item,
+    esp_name: espNames.get(item.esp_owner) ?? null,
     created_at: item.created_at ? new Date(item.created_at) : null,
     updated_at: item.updated_at ? new Date(item.updated_at) : null,
   }));

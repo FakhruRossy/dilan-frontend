@@ -99,11 +99,6 @@
         {/if}
       </div>
       <div class="flex items-center gap-2 min-w-0 md:text-truncuate">
-        <span
-          class="text-green-700 dark:text-green-400 text-sm font-medium truncate max-w-[300px]"
-        >
-          {medicine.esp_owner}
-        </span>
         <div class="relative">
           <button
             class="p-1 rounded-full bg-white dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700"
